@@ -2,11 +2,12 @@
 (function (root) {
 	'use strict';
 	var drivers = { mt76: '开源 mt76', mt_wifi7: '厂商 SDK mt_wifi7（闭源无线）' };
-	var variants = { 'qmodem-next': 'QModem Next', qmodem: '经典 QModem', 'modem-pro': 'Modem Pro', mt5700: 'MT5700', mt5700m: 'MT5700M' };
+	var variants = { 'qmodem-next': 'QModem Next', 'modem-pro': 'Modem Pro', mt5700: 'MT5700' };
 	function canKeep(current, target) {
-		return !!(current && target && current.driver === target.driver && current.variant === target.variant);
+		return !!(current && target && Object.hasOwn(drivers, target.driver) && Object.hasOwn(variants, target.variant) && current.driver === target.driver && current.variant === target.variant);
 	}
 	function matching(entries, driver, variant, channel) {
+		if (!Object.hasOwn(variants, variant) || !Object.hasOwn(drivers, driver)) return [];
 		return entries.filter(function (e) { return e.driver === driver && e.variant === variant && e.channel === channel; });
 	}
 	var api = { canKeep: canKeep, matching: matching };
@@ -62,7 +63,8 @@
 				var catalog = results[0]; policy = results[1];
 				if (!catalog || catalog.ok === false || !Array.isArray(catalog.entries)) throw new Error(catalog && catalog.error || '目录不可用');
 				if (!policy || policy.ok !== true) throw new Error('无法读取当前固件身份');
-				entries = catalog.entries;
+				entries = catalog.entries.filter(function (e) { return Object.hasOwn(variants, e.variant) && Object.hasOwn(drivers, e.driver); });
+				if (policy.current && !Object.hasOwn(variants, policy.current.variant)) policy.current = null;
 				var saved = entries.find(applied);
 				var first = saved || policy.current || { driver: 'mt76', variant: 'qmodem-next' };
 				$('ota-driver').value = first.driver; $('ota-variant').value = first.variant;

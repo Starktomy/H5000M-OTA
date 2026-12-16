@@ -19,7 +19,7 @@ template = template.replace('{{ resource }}', (root / 'www/luci-static/resources
 template = re.sub(r'{{.*?}}', '', template)
 entries = []
 for driver, repo, source in [('mt76', 'Starktomy/OpenWRT-CI-H5000M', 'immortalwrt-master'), ('mt_wifi7', 'Starktomy/CloseWRT-CI-H5000M', 'chasey-dev-25.12-dev-wifi7')]:
-    for variant in ('qmodem-next', 'qmodem', 'modem-pro', 'mt5700', 'mt5700m'):
+    for variant in ('qmodem-next', 'modem-pro', 'mt5700'):
         tag = f'H5000M-{variant}-{source}-26.11.16-08.00.00'
         asset = f'H5000M-{variant}-20261116-sysupgrade.bin'
         entries.append(dict(id=f'development:{driver}:{variant}:{tag}', device='hiveton,h5000m', driver=driver, variant=variant, channel='development', version='26.11.16-08.00.00', tag=tag, repo=repo, asset=asset, size=80000000, published_at='2026-11-16T00:00:00Z', kernel='6.12.116', release_url=f'https://github.com/{repo}/releases/tag/{tag}'))
@@ -62,6 +62,7 @@ checks = r'''
  async function apply(){ $('ota-apply').click(); await wait(()=>$('ota-note').textContent.includes('已应用')); }
  await wait(()=>$('ota-current').textContent.includes('当前：'));
  await wait(()=>$('cfg-repo').value);
+ assert(Array.from($('ota-variant').options,o=>o.value).join(',')==='qmodem-next,modem-pro,mt5700','unexpected profiles');
  assert($('cfg-tag-rule').disabled, 'catalog tag rule must remain locked');
  assert(!document.querySelector('[data-ou-drawer-open="plugin"]'), 'generic plugin self-update must stay hidden');
  document.querySelector('[data-ou-drawer-open="config"]').click();
@@ -79,7 +80,7 @@ checks = r'''
  $('ou-dialog-confirm').click();
  await wait(()=>$('drawer-config').getAttribute('aria-hidden')==='true');
  assert($('cfg-proxy').value===oldProxy,'discard must restore the saved configuration');
- if(!current) {
+ if(!current || ['qmodem','mt5700m'].includes(current.variant)) {
    assert($('ota-keep').disabled&&!$('ota-keep').checked,'unknown identity must not keep');
    await apply();
    assert(calls.filter(c=>c.method==='h5000m_select').at(-1).args.keep===false,'unknown identity requested restore');
@@ -95,8 +96,8 @@ checks = r'''
    $('ota-keep').checked=true;$('ota-keep').dispatchEvent(new Event('change'));
    await apply();
    assert(calls.filter(c=>c.method==='h5000m_select').at(-1).args.keep===true,'explicit keep lost');
-   choose('ota-variant','qmodem');
-   assert($('ota-keep').disabled&&!$('ota-keep').checked,'Next/classic switch allowed keep');
+   choose('ota-variant','modem-pro');
+   assert($('ota-keep').disabled&&!$('ota-keep').checked,'Next/Pro switch allowed keep');
    await apply();
    assert(calls.filter(c=>c.method==='h5000m_select').at(-1).args.keep===false,'cross profile restore sent');
    choose('ota-channel','stable');assert($('ota-apply').disabled,'empty stable channel flashable');
@@ -108,7 +109,9 @@ checks = r'''
 '''
 with tempfile.TemporaryDirectory(prefix='h5000m-browser-') as directory:
     directory=Path(directory)
-    for name, current in [('known',dict(driver='mt76',variant='qmodem-next')),('legacy',None)]:
+    for name, current in [('known',dict(driver='mt76',variant='qmodem-next')),('legacy',None),
+                          ('classic',dict(driver='mt76',variant='qmodem')),
+                          ('old-mt',dict(driver='mt_wifi7',variant='mt5700m'))]:
         fixture = directory / f'{name}.html'
         fixture.write_text('<!doctype html><html><head><meta charset="utf-8">'+mock.replace('ENTRIES',json.dumps(entries)).replace('CURRENT',json.dumps(current))+'</head><body>'+template+checks+'</body></html>')
         result=subprocess.run([chrome,'--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--allow-file-access-from-files',f'--user-data-dir={directory/name}','--virtual-time-budget=6000','--dump-dom',fixture.as_uri()],capture_output=True,text=True,timeout=45)

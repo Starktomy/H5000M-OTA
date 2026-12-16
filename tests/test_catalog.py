@@ -34,7 +34,7 @@ class CatalogTests(unittest.TestCase):
         release["body"] += "\nOTA 客户端：" + "c" * 40 + "\n"
         self.assertEqual(catalog.parse_development(repo, release)["ota_client_commit"], "c" * 40)
 
-    def test_ten_groups_are_limited_to_three(self):
+    def test_six_groups_are_limited_to_three(self):
         repos = {repo: [] for repo in catalog.SOURCES}
         for driver in ("mt76", "mt_wifi7"):
             for variant in catalog.VARIANTS:
@@ -42,8 +42,17 @@ class CatalogTests(unittest.TestCase):
                     repo, release = build(variant, day, driver)
                     repos[repo].append(release)
         result = catalog.build_catalog(repos)
-        self.assertEqual(len(result["entries"]), 30)
+        self.assertEqual(len(result["entries"]), 18)
         self.assertTrue(all(e["published_at"][8:10] in ("03", "04", "05") for e in result["entries"]))
+
+    def test_legacy_images_stay_out_of_the_active_catalog(self):
+        repo, active = build("mt5700")
+        legacy = [build(v)[1] for v in ("mt5700m", "qmodem")]
+        for source in ("VIKINGYFY-owrt", "chasey-dev-25.12"):
+            legacy.append(json.loads(json.dumps(active).replace("immortalwrt-master", source)))
+        result = catalog.build_catalog({repo: legacy + [active]})
+        self.assertEqual([e["tag"] for e in result["entries"]], [active["tag_name"]])
+        self.assertEqual(set(catalog.VARIANTS), {"qmodem-next", "modem-pro", "mt5700"})
 
     def test_hash_is_required_and_digest_must_agree(self):
         repo, release = build()

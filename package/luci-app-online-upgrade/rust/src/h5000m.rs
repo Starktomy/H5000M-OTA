@@ -10,7 +10,7 @@ pub const DEVICE: &str = "hiveton,h5000m";
 pub const CATALOG_URL: &str =
     "https://raw.githubusercontent.com/Starktomy/H5000M-OTA/main/catalog.json";
 const IDENTITY_PATH: &str = "/usr/share/h5000m/firmware.json";
-const VARIANTS: [&str; 5] = ["qmodem-next", "qmodem", "modem-pro", "mt5700", "mt5700m"];
+const VARIANTS: [&str; 3] = ["qmodem-next", "modem-pro", "mt5700"];
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Identity {
@@ -74,8 +74,7 @@ pub fn release_identity(repo: &str, tag: &str, asset: &str) -> Option<Identity> 
         let prefixes: Vec<(&str, String)> = match repo {
             "Starktomy/H5000M-OTA" => ["mt76", "mt_wifi7"].iter()
                 .map(|driver| (*driver, format!("stable-{driver}-{variant}-"))).collect(),
-            "Starktomy/OpenWRT-CI-H5000M" => ["immortalwrt-master", "VIKINGYFY-owrt", "chasey-dev-25.12"].iter()
-                .map(|source| ("mt76", format!("H5000M-{variant}-{source}-"))).collect(),
+            "Starktomy/OpenWRT-CI-H5000M" => vec![("mt76", format!("H5000M-{variant}-immortalwrt-master-"))],
             "Starktomy/CloseWRT-CI-H5000M" => vec![("mt_wifi7", format!("H5000M-{variant}-chasey-dev-25.12-dev-wifi7-"))],
             _ => return None,
         };
@@ -241,6 +240,22 @@ mod tests {
         let value = json::parse(r#"{"schema_version":1,"device":"hiveton,h5000m","driver":"mt76","variant":"qmodem-next"}"#).unwrap();
         assert!(Identity::from_value(&value).is_some());
         assert!(Identity::from_value(&Value::Null).is_none());
+    }
+
+    #[test]
+    fn retired_variants_and_sources_are_never_targets() {
+        let repo = "Starktomy/OpenWRT-CI-H5000M";
+        for old in ["qmodem", "mt5700m"] {
+            let tag = format!("H5000M-{old}-immortalwrt-master-26.11.16-08.00.00");
+            let asset = format!("H5000M-{old}-20261116-sysupgrade.bin");
+            assert!(release_identity(repo, &tag, &asset).is_none());
+            let value = json::parse(r#"{"schema_version":1,"device":"hiveton,h5000m","driver":"mt76","variant":"OLD"}"#.replace("OLD", old).as_str()).unwrap();
+            assert!(Identity::from_value(&value).is_none());
+        }
+        for source in ["VIKINGYFY-owrt", "chasey-dev-25.12"] {
+            let tag = format!("H5000M-modem-pro-{source}-26.11.16-08.00.00");
+            assert!(release_identity(repo, &tag, "H5000M-modem-pro-20261116-sysupgrade.bin").is_none());
+        }
     }
 
     #[test]
