@@ -8,6 +8,44 @@
   "keep_config_policy": "same_driver_and_variant",
   "entries": [
     {
+      "id": "development:mt_wifi7:qmodem-next:H5000M-qmodem-next-chasey-dev-25.12-dev-wifi7-26.12.16-12.20.37",
+      "device": "hiveton,h5000m",
+      "driver": "mt_wifi7",
+      "variant": "qmodem-next",
+      "channel": "development",
+      "version": "26.12.16-12.20.37",
+      "published_at": "2026-12-16T06:21:48Z",
+      "repo": "Starktomy/OpenWRT-CI-H5000M",
+      "tag": "H5000M-qmodem-next-chasey-dev-25.12-dev-wifi7-26.12.16-12.20.37",
+      "asset": "H5000M-mt_wifi7-qmodem-next-20261216-122037-sysupgrade.bin",
+      "size": 76093712,
+      "sha256": "12b716bd767ddeb439cd08443ab09295f3d802b9c16763e6a835092d53dfa72b",
+      "url": "https://github.com/Starktomy/OpenWRT-CI-H5000M/releases/download/H5000M-qmodem-next-chasey-dev-25.12-dev-wifi7-26.12.16-12.20.37/H5000M-mt_wifi7-qmodem-next-20261216-122037-sysupgrade.bin",
+      "release_url": "https://github.com/Starktomy/OpenWRT-CI-H5000M/releases/tag/H5000M-qmodem-next-chasey-dev-25.12-dev-wifi7-26.12.16-12.20.37",
+      "kernel": "6.12.118",
+      "fan": "LianXia233/luci-app-h5000m-fancontrol 3.2.0",
+      "ota_client_commit": "1eb56a3442d207ae41248e307a5de227b82039a5"
+    },
+    {
+      "id": "development:mt_wifi7:mt5700:H5000M-mt5700-chasey-dev-25.12-dev-wifi7-26.12.16-12.17.24",
+      "device": "hiveton,h5000m",
+      "driver": "mt_wifi7",
+      "variant": "mt5700",
+      "channel": "development",
+      "version": "26.12.16-12.17.24",
+      "published_at": "2026-12-16T06:13:45Z",
+      "repo": "Starktomy/OpenWRT-CI-H5000M",
+      "tag": "H5000M-mt5700-chasey-dev-25.12-dev-wifi7-26.12.16-12.17.24",
+      "asset": "H5000M-mt_wifi7-mt5700-20261216-121724-sysupgrade.bin",
+      "size": 76605712,
+      "sha256": "5a663dd382354f76b3ff5c0c234d8f965dac1c273364415a569fa7fc55aeebe8",
+      "url": "https://github.com/Starktomy/OpenWRT-CI-H5000M/releases/download/H5000M-mt5700-chasey-dev-25.12-dev-wifi7-26.12.16-12.17.24/H5000M-mt_wifi7-mt5700-20261216-121724-sysupgrade.bin",
+      "release_url": "https://github.com/Starktomy/OpenWRT-CI-H5000M/releases/tag/H5000M-mt5700-chasey-dev-25.12-dev-wifi7-26.12.16-12.17.24",
+      "kernel": "6.12.118",
+      "fan": "LianXia233/luci-app-h5000m-fancontrol 3.2.0",
+      "ota_client_commit": "1eb56a3442d207ae41248e307a5de227b82039a5"
+    },
+    {
       "id": "development:mt_wifi7:modem-pro:H5000M-modem-pro-chasey-dev-25.12-dev-wifi7-26.12.16-12.17.55",
       "device": "hiveton,h5000m",
       "driver": "mt_wifi7",
@@ -27,5 +65,5 @@
       "ota_client_commit": "1eb56a3442d207ae41248e307a5de227b82039a5"
     }
   ],
-  "generated_at": "2026-12-16T05:52:34+00:00"
+  "generated_at": "2026-12-16T06:24:19+00:00"
 }
