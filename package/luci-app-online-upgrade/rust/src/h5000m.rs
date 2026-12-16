@@ -65,25 +65,23 @@ pub fn release_version(repo: &str, tag: &str, asset: &str) -> Option<crate::vers
 }
 
 pub fn release_identity(repo: &str, tag: &str, asset: &str) -> Option<Identity> {
-    let stamp = r"[0-9]{2}\.[0-9]{2}\.[0-9]{2}-[0-9]{2}\.[0-9]{2}\.[0-9]{2}";
-    for variant in VARIANTS {
-        let filename = Regex::new(&format!(r"^H5000M-{}-[0-9]{{8}}-sysupgrade\.bin$", regex::escape(variant))).ok()?;
-        if !filename.is_match(asset) {
-            continue;
-        }
-        let prefixes: Vec<(&str, String)> = match repo {
-            "Starktomy/H5000M-OTA" => ["mt76", "mt_wifi7"].iter()
-                .map(|driver| (*driver, format!("stable-{driver}-{variant}-"))).collect(),
-            "Starktomy/OpenWRT-CI-H5000M" => vec![("mt76", format!("H5000M-{variant}-immortalwrt-master-"))],
-            "Starktomy/CloseWRT-CI-H5000M" => vec![("mt_wifi7", format!("H5000M-{variant}-chasey-dev-25.12-dev-wifi7-"))],
-            _ => return None,
-        };
-        for (driver, prefix) in prefixes {
-            if Regex::new(&format!("^{}{stamp}$", regex::escape(&prefix))).ok()?.is_match(tag) {
+    let stamp = tag.get(tag.len().checked_sub(17)?..)?;
+    timestamp_version(stamp)?;
+    let compact = stamp.replace('.', "");
+    for driver in ["mt76", "mt_wifi7"] {
+        for variant in VARIANTS {
+            let expected = match repo {
+                "Starktomy/H5000M-OTA" => format!("stable-{driver}-{variant}-{stamp}"),
+                "Starktomy/OpenWRT-CI-H5000M" => {
+                    let source = if driver == "mt76" { "immortalwrt-master" } else { "chasey-dev-25.12-dev-wifi7" };
+                    format!("H5000M-{variant}-{source}-{stamp}")
+                }
+                _ => return None,
+            };
+            if tag == expected && asset == format!("H5000M-{driver}-{variant}-20{compact}-sysupgrade.bin") {
                 return Some(Identity { driver: driver.into(), variant: variant.into() });
             }
         }
-        return None;
     }
     None
 }
@@ -128,6 +126,10 @@ pub fn validate_entry(entry: &Value) -> Result<Identity, String> {
     }
     let identity = release_identity(text(entry, "repo"), text(entry, "tag"), text(entry, "asset"))
         .ok_or("目录来源、标签或固件名无效")?;
+    let version = text(entry, "version");
+    if timestamp_version(version).is_none() || !text(entry, "tag").ends_with(version) {
+        return Err("目录构建时间与固件标签不一致".into());
+    }
     if identity.driver != text(entry, "driver") || identity.variant != text(entry, "variant") {
         return Err("目录标识与固件来源不一致".into());
     }
@@ -261,21 +263,30 @@ mod tests {
     #[test]
     fn qmodem_next_and_qmodem_are_distinct() {
         let repo = "Starktomy/OpenWRT-CI-H5000M";
-        assert_eq!(release_identity(repo, "H5000M-qmodem-next-immortalwrt-master-26.11.16-08.00.00", "H5000M-qmodem-next-20261116-sysupgrade.bin").unwrap().variant, "qmodem-next");
+        assert_eq!(release_identity(repo, "H5000M-qmodem-next-immortalwrt-master-26.11.16-08.00.00", "H5000M-mt76-qmodem-next-20261116-080000-sysupgrade.bin").unwrap().variant, "qmodem-next");
         assert!(release_identity(repo, "H5000M-qmodem-next-immortalwrt-master-26.11.16-08.00.00", "H5000M-qmodem-20261116-sysupgrade.bin").is_none());
-        assert!(release_identity(repo, "H5000M-qmodem-next-chasey-dev-25.12-dev-wifi7-26.11.16-08.00.00", "H5000M-qmodem-next-20261116-sysupgrade.bin").is_none());
-        assert!(release_identity(repo, "H5000M-qmodem-next-immortalwrt-master-unknown-26.11.16-08.00.00", "H5000M-qmodem-next-20261116-sysupgrade.bin").is_none());
-        assert!(release_identity("Starktomy/H5000M-OTA", "stable-mt76-qmodem-next-unverified-26.11.16-08.00.00", "H5000M-qmodem-next-20261116-sysupgrade.bin").is_none());
+        let sdk_tag = "H5000M-qmodem-next-chasey-dev-25.12-dev-wifi7-26.11.16-08.00.00";
+        let asset = "H5000M-mt76-qmodem-next-20261116-080000-sysupgrade.bin";
+        let sdk_asset = "H5000M-mt_wifi7-qmodem-next-20261116-080000-sysupgrade.bin";
+        assert!(release_identity(repo, sdk_tag, asset).is_none());
+        let sdk = release_identity(repo, sdk_tag, sdk_asset).unwrap();
+        let open = release_identity(repo, "H5000M-qmodem-next-immortalwrt-master-26.11.16-08.00.00", asset).unwrap();
+        assert_eq!(sdk.driver, "mt_wifi7");
+        assert!(!can_keep(Some(&open), &sdk));
+        assert!(release_identity("Starktomy/CloseWRT-CI-H5000M", sdk_tag, sdk_asset).is_none());
+        assert!(release_identity(repo, "H5000M-qmodem-next-immortalwrt-master-unknown-26.11.16-08.00.00", "H5000M-mt76-qmodem-next-20261116-080000-sysupgrade.bin").is_none());
+        assert!(release_identity("Starktomy/H5000M-OTA", "stable-mt76-qmodem-next-unverified-26.11.16-08.00.00", "H5000M-mt76-qmodem-next-20261116-080000-sysupgrade.bin").is_none());
     }
 
     #[test]
     fn catalog_rejects_mislabeled_or_unverifiable_targets() {
-        let data = r#"{"device":"hiveton,h5000m","driver":"mt76","variant":"qmodem-next","channel":"development","id":"development:mt76:qmodem-next:H5000M-qmodem-next-immortalwrt-master-26.11.16-08.00.00","repo":"Starktomy/OpenWRT-CI-H5000M","tag":"H5000M-qmodem-next-immortalwrt-master-26.11.16-08.00.00","asset":"H5000M-qmodem-next-20261116-sysupgrade.bin","size":80000000,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","url":"https://github.com/Starktomy/OpenWRT-CI-H5000M/releases/download/H5000M-qmodem-next-immortalwrt-master-26.11.16-08.00.00/H5000M-qmodem-next-20261116-sysupgrade.bin","release_url":"https://github.com/Starktomy/OpenWRT-CI-H5000M/releases/tag/H5000M-qmodem-next-immortalwrt-master-26.11.16-08.00.00"}"#;
+        let data = r#"{"device":"hiveton,h5000m","driver":"mt76","variant":"qmodem-next","channel":"development","id":"development:mt76:qmodem-next:H5000M-qmodem-next-immortalwrt-master-26.11.16-08.00.00","repo":"Starktomy/OpenWRT-CI-H5000M","tag":"H5000M-qmodem-next-immortalwrt-master-26.11.16-08.00.00","asset":"H5000M-mt76-qmodem-next-20261116-080000-sysupgrade.bin","version":"26.11.16-08.00.00","size":80000000,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","url":"https://github.com/Starktomy/OpenWRT-CI-H5000M/releases/download/H5000M-qmodem-next-immortalwrt-master-26.11.16-08.00.00/H5000M-mt76-qmodem-next-20261116-080000-sysupgrade.bin","release_url":"https://github.com/Starktomy/OpenWRT-CI-H5000M/releases/tag/H5000M-qmodem-next-immortalwrt-master-26.11.16-08.00.00"}"#;
         assert!(validate_entry(&json::parse(data).unwrap()).is_ok());
         for changed in [
             data.replace("\"driver\":\"mt76\"", "\"driver\":\"mt_wifi7\""),
             data.replace("\"channel\":\"development\"", "\"channel\":\"stable\""),
             data.replace("80000000", "0"),
+            data.replace("080000-sysupgrade", "080001-sysupgrade"),
             data.replace("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bad-hash"),
             data.replace("releases/download/", "releases/download/other/"),
         ] {
@@ -288,7 +299,7 @@ mod tests {
         let older = timestamp_version("26.11.16-08.00.00").unwrap();
         let newer = timestamp_version("26.11.16-22.00.00").unwrap();
         assert_eq!(older.compare(&newer), std::cmp::Ordering::Less);
-        let asset = "H5000M-qmodem-next-20261116-sysupgrade.bin";
+        let asset = "H5000M-mt76-qmodem-next-20261116-080000-sysupgrade.bin";
         let original = release_version("Starktomy/OpenWRT-CI-H5000M", "H5000M-qmodem-next-immortalwrt-master-26.11.16-08.00.00", asset).unwrap();
         let stable = release_version("Starktomy/H5000M-OTA", "stable-mt76-qmodem-next-26.11.16-08.00.00", asset).unwrap();
         assert_eq!(original.compare(&stable), std::cmp::Ordering::Equal);

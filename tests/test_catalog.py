@@ -14,10 +14,10 @@ from promote import verify_image
 
 
 def build(variant="qmodem-next", day=1, driver="mt76"):
-    repo = "Starktomy/OpenWRT-CI-H5000M" if driver == "mt76" else "Starktomy/CloseWRT-CI-H5000M"
+    repo = "Starktomy/OpenWRT-CI-H5000M"
     source = "immortalwrt-master" if driver == "mt76" else "chasey-dev-25.12-dev-wifi7"
     tag = f"H5000M-{variant}-{source}-26.11.{day:02d}-08.00.00"
-    name = f"H5000M-{variant}-202611{day:02d}-sysupgrade.bin"
+    name = f"H5000M-{driver}-{variant}-202611{day:02d}-080000-sysupgrade.bin"
     return repo, {
         "tag_name": tag, "draft": False, "prerelease": False,
         "published_at": f"2026-11-{day:02d}T00:00:00Z",
@@ -53,6 +53,20 @@ class CatalogTests(unittest.TestCase):
         result = catalog.build_catalog({repo: legacy + [active]})
         self.assertEqual([e["tag"] for e in result["entries"]], [active["tag_name"]])
         self.assertEqual(set(catalog.VARIANTS), {"qmodem-next", "modem-pro", "mt5700"})
+
+    def test_one_ci_repo_and_driver_specific_images(self):
+        repo, open_build = build()
+        sdk_repo, sdk_build = build(driver="mt_wifi7")
+        self.assertEqual(repo, sdk_repo)
+        self.assertEqual(set(catalog.SOURCES), {repo})
+        self.assertIsNone(catalog.parse_development("Starktomy/CloseWRT-CI-H5000M", sdk_build))
+        current = catalog.build_catalog({repo: [sdk_build, open_build]})
+        self.assertEqual({e["driver"] for e in current["entries"]}, {"mt76", "mt_wifi7"})
+        invalid = json.loads(json.dumps(sdk_build).replace("H5000M-mt_wifi7-", "H5000M-mt76-"))
+        self.assertIsNone(catalog.parse_development(repo, invalid))
+        invalid = json.loads(json.dumps(open_build).replace("-080000-sysupgrade", "-080001-sysupgrade"))
+        self.assertIsNone(catalog.parse_development(repo, invalid))
+        self.assertEqual(len(current["entries"]), 2)
 
     def test_hash_is_required_and_digest_must_agree(self):
         repo, release = build()

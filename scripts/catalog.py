@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""将两个编译仓库和长期稳定版汇总为 H5000M OTA 目录。"""
+"""汇总固件仓库的双驱动构建和 OTA 稳定版。"""
 
 import argparse
 from collections import defaultdict
@@ -16,8 +16,8 @@ VARIANTS = ("qmodem-next", "modem-pro", "mt5700")
 SOURCES = {
     "Starktomy/OpenWRT-CI-H5000M": {
         "immortalwrt-master": "mt76",
+        "chasey-dev-25.12-dev-wifi7": "mt_wifi7",
     },
-    "Starktomy/CloseWRT-CI-H5000M": {"chasey-dev-25.12-dev-wifi7": "mt_wifi7"},
 }
 MARKER = re.compile(r"<!-- h5000m-ota:(\{[^\n]+\}) -->")
 
@@ -55,8 +55,9 @@ def parse_development(repo, release):
 
 
 def entry(repo, release, driver, variant, version, channel):
-    name_re = re.compile(rf"H5000M-{re.escape(variant)}-\d{{8}}-sysupgrade\.bin")
-    assets = [a for a in release.get("assets", []) if name_re.fullmatch(a.get("name", ""))
+    stamp = datetime.strptime(version, "%y.%m.%d-%H.%M.%S").strftime("%Y%m%d-%H%M%S")
+    expected = f"H5000M-{driver}-{variant}-{stamp}-sysupgrade.bin"
+    assets = [a for a in release.get("assets", []) if a.get("name") == expected
               and a.get("state") == "uploaded" and 15 * 1024**2 <= a.get("size", 0) <= 512 * 1024**2]
     if len(assets) != 1:
         return None
@@ -97,9 +98,6 @@ def parse_stable(release):
         return None
     metadata = json.loads(match[1])
     driver, variant, version = (metadata.get(k) for k in ("driver", "variant", "version"))
-    # 历史稳定版仍保存在 Releases，退出日常目录后不阻塞同步。
-    if variant in ("qmodem", "mt5700m"):
-        return None
     if driver not in ("mt76", "mt_wifi7") or variant not in VARIANTS:
         raise ValueError("稳定版的驱动或方案无效")
     if not isinstance(version, str) or not re.fullmatch(r"\d{2}\.\d{2}\.\d{2}-\d{2}\.\d{2}\.\d{2}", version):
@@ -113,10 +111,6 @@ def parse_stable(release):
         if result["sha256"] != metadata.get("sha256"):
             raise ValueError("稳定版元数据与固件 SHA256 不一致")
         source_repo, source_tag = metadata.get("source_repo"), metadata.get("source_tag")
-        if source_repo == "Starktomy/OpenWRT-CI-H5000M" and driver == "mt76" and source_tag in (
-            f"H5000M-{variant}-{source}-{version}" for source in ("VIKINGYFY-owrt", "chasey-dev-25.12")
-        ):
-            return None
         if source_repo not in SOURCES or not isinstance(source_tag, str) or not any(
             source_tag == f"H5000M-{variant}-{source}-{version}" and source_driver == driver
             for source, source_driver in SOURCES[source_repo].items()

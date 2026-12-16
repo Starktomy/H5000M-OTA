@@ -15,7 +15,7 @@
       if (e.fan) append(card, 'p', '风扇：' + e.fan);
       if (!e.ota_client_commit) append(card, 'p', '早期构建：未内置本次统一 OTA 客户端。');
       var url = 'https://github.com/' + e.repo + '/releases/download/' + e.tag + '/' + e.asset;
-      if (e.url === url && /^Starktomy\/(OpenWRT-CI-H5000M|CloseWRT-CI-H5000M|H5000M-OTA)$/.test(e.repo)) {
+      if (e.url === url && /^Starktomy\/(OpenWRT-CI-H5000M|H5000M-OTA)$/.test(e.repo)) {
         var download = append(card, 'a', '下载 sysupgrade 固件'); download.href = url; download.className = 'download';
         var notes = append(card, 'a', '发布说明'); notes.href = 'https://github.com/' + e.repo + '/releases/tag/' + e.tag;
       }

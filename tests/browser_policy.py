@@ -18,10 +18,10 @@ template = re.sub(r'{%.*?%}', '', template, flags=re.S)
 template = template.replace('{{ resource }}', (root / 'www/luci-static/resources').as_uri())
 template = re.sub(r'{{.*?}}', '', template)
 entries = []
-for driver, repo, source in [('mt76', 'Starktomy/OpenWRT-CI-H5000M', 'immortalwrt-master'), ('mt_wifi7', 'Starktomy/CloseWRT-CI-H5000M', 'chasey-dev-25.12-dev-wifi7')]:
+for driver, repo, source in [('mt76', 'Starktomy/OpenWRT-CI-H5000M', 'immortalwrt-master'), ('mt_wifi7', 'Starktomy/OpenWRT-CI-H5000M', 'chasey-dev-25.12-dev-wifi7')]:
     for variant in ('qmodem-next', 'modem-pro', 'mt5700'):
         tag = f'H5000M-{variant}-{source}-26.11.16-08.00.00'
-        asset = f'H5000M-{variant}-20261116-sysupgrade.bin'
+        asset = f'H5000M-{driver}-{variant}-20261116-080000-sysupgrade.bin'
         entries.append(dict(id=f'development:{driver}:{variant}:{tag}', device='hiveton,h5000m', driver=driver, variant=variant, channel='development', version='26.11.16-08.00.00', tag=tag, repo=repo, asset=asset, size=80000000, published_at='2026-11-16T00:00:00Z', kernel='6.12.116', release_url=f'https://github.com/{repo}/releases/tag/{tag}'))
 mock = r'''
 <script>

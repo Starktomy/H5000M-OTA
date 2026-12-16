@@ -5,7 +5,7 @@ Hiveton H5000M / MT5700M 的统一固件目录、定制 OTA 客户端与稳定�
 - [下载页面](https://starktomy.github.io/H5000M-OTA/)
 - [机器可读版本目录](https://raw.githubusercontent.com/Starktomy/H5000M-OTA/main/catalog.json)
 - [稳定版 Releases](https://github.com/Starktomy/H5000M-OTA/releases)
-- 日常构建：[开源 mt76](https://github.com/Starktomy/OpenWRT-CI-H5000M/releases)、[厂商 SDK mt_wifi7](https://github.com/Starktomy/CloseWRT-CI-H5000M/releases)
+- [开源和 SDK 固件统一发布仓库](https://github.com/Starktomy/OpenWRT-CI-H5000M/releases)
 
 ## 升级规则
 
@@ -27,19 +27,24 @@ Hiveton H5000M / MT5700M 的统一固件目录、定制 OTA 客户端与稳定�
 
 部分早期固件未包含本客户端和身份标识。首次迁移请下载对应的 `*-sysupgrade.bin`，在原系统的刷写页面取消保留配置，刷入带本次改造的新固件。普通 LuCI 手动刷写不经过本插件；手动跨组刷写也必须取消保留配置。
 
+## 固件命名和首次升级
+
+文件名按设备、驱动、方案和北京时间区分。例如 `H5000M-mt76-qmodem-next-20261216-050000-sysupgrade.bin` 和 `H5000M-mt_wifi7-qmodem-next-20261216-050000-sysupgrade.bin`。发布标签继续包含源码及分支。目录和客户端都检查标签、文件名和时间是否匹配。
+
+旧客户端不支持新的文件名及来源，请从下载页选对应方案，核对 SHA256 后手动刷入一次并清空配置。升级后可在设备端选择两个驱动。
+
 ## 发布与保留
 
-两 CI 仓库按 `(驱动, 模组方案)` 独立保留最近 **3 个完整发布**，六组共最多 18 个日常版本。开源只收录 ImmortalWrt master 的构建，SDK 只收录 chasey-dev 25.12-dev-wifi7 的构建。
+固件仓库按 `(驱动, 模组方案)` 独立保留最近 **3 个完整发布**，六组共最多 18 个日常版本。开源只收录 ImmortalWrt master 的构建，SDK 只收录 chasey-dev 25.12-dev-wifi7 的构建。
 
-本仓库的 `Sync OTA Catalog` 每小时的第 17、47 分钟同步两个构建仓库，也支持手动执行。目录只收录已上传完整 sysupgrade、具备 SHA256 且来源一致的固件；未完成的上传和草稿不进入目录。GitHub Actions 排队可能导致同步延后。
+本仓库的 `Sync OTA Catalog` 每小时的第 17、47 分钟同步同一固件仓库中的两类驱动，也支持手动执行。目录只收录已上传完整 sysupgrade、具备 SHA256 且来源一致的固件；未完成的上传和草稿不进入目录。GitHub Actions 排队可能导致同步延后。
 
 稳定版长期保存在 **本仓库 Releases**，使用 `stable-驱动-方案-构建时间` 标签。固件文件会复制到这里，连同校验单和来源元数据独立保存；原 CI 版本被轮换后，稳定版仍可下载。不会自动把日常构建当成已实机验证的稳定版。
 
 完成实机验证后，在本仓库 Actions 中手动运行 **Promote Stable Firmware**：
 
-1. 选择来源 CI 仓库。
-2. 填入完整构建标签，例如 `H5000M-qmodem-next-immortalwrt-master-26.11.16-08.00.00`，不能填 `latest`。
-3. 填写实机验证情况和发布说明。
+1. 填入完整构建标签，例如 `H5000M-qmodem-next-immortalwrt-master-26.11.16-08.00.00`，不能填 `latest`。
+2. 填写实机验证情况和发布说明。
 
 工作流下载并核验 SHA256、H5000M 镜像 CONTROL 后建立草稿，上传固件、`sha256sums`、`h5000m-release.json`，全部成功才发布并刷新目录和下载页面。相同稳定版标签不能覆盖。上传中断时草稿不对设备开放，可删除未发布草稿后重新运行。
 
@@ -58,7 +63,7 @@ Hiveton H5000M / MT5700M 的统一固件目录、定制 OTA 客户端与稳定�
 
 ## 维护和验证
 
-客户端源码在 `package/luci-app-online-upgrade`，已同步 LianXia233/gooyjq 的 2.6.17 版，固定来源见 [NOTICE](NOTICE)。两个 CI 从该子目录导入并交叉编译 aarch64 静态 musl 后端，不下载上游预编译插件。保留 H5000M 的统一目录、完整时间戳和配置保留策略；同步新版抽屉界面、日志上限与版本识别修复。
+客户端源码在 `package/luci-app-online-upgrade`，已同步 LianXia233/gooyjq 的 2.6.17 版，固定来源见 [NOTICE](NOTICE)。固件 CI 从该子目录导入并交叉编译 aarch64 静态 musl 后端，不下载上游预编译插件。保留 H5000M 的统一目录、完整时间戳和配置保留策略；同步新版抽屉界面、日志上限与版本识别修复。
 
 ```sh
 python3 -m unittest discover -s tests -p 'test_catalog.py' -v
