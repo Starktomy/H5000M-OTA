@@ -6,6 +6,26 @@
     "stable": "permanent"
   },
   "keep_config_policy": "same_driver_and_variant",
-  "entries": [],
-  "generated_at": "2026-12-16T04:06:51+00:00"
+  "entries": [
+    {
+      "id": "development:mt_wifi7:modem-pro:H5000M-modem-pro-chasey-dev-25.12-dev-wifi7-26.12.16-12.17.55",
+      "device": "hiveton,h5000m",
+      "driver": "mt_wifi7",
+      "variant": "modem-pro",
+      "channel": "development",
+      "version": "26.12.16-12.17.55",
+      "published_at": "2026-12-16T05:49:02Z",
+      "repo": "Starktomy/OpenWRT-CI-H5000M",
+      "tag": "H5000M-modem-pro-chasey-dev-25.12-dev-wifi7-26.12.16-12.17.55",
+      "asset": "H5000M-mt_wifi7-modem-pro-20261216-121755-sysupgrade.bin",
+      "size": 75325712,
+      "sha256": "51d9318d95da93db5b0e71c84bb457a19167656067e71e4f440a5ccbf910bd66",
+      "url": "https://github.com/Starktomy/OpenWRT-CI-H5000M/releases/download/H5000M-modem-pro-chasey-dev-25.12-dev-wifi7-26.12.16-12.17.55/H5000M-mt_wifi7-modem-pro-20261216-121755-sysupgrade.bin",
+      "release_url": "https://github.com/Starktomy/OpenWRT-CI-H5000M/releases/tag/H5000M-modem-pro-chasey-dev-25.12-dev-wifi7-26.12.16-12.17.55",
+      "kernel": "6.12.118",
+      "fan": "FAN789/luci-app-h5000m-fancontrol 2.1.3",
+      "ota_client_commit": "1eb56a3442d207ae41248e307a5de227b82039a5"
+    }
+  ],
+  "generated_at": "2026-12-16T05:52:34+00:00"
 }
