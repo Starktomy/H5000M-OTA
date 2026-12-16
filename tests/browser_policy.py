@@ -61,6 +61,24 @@ checks = r'''
  function choose(id,value){$(id).value=value;$(id).dispatchEvent(new Event('change'));}
  async function apply(){ $('ota-apply').click(); await wait(()=>$('ota-note').textContent.includes('已应用')); }
  await wait(()=>$('ota-current').textContent.includes('当前：'));
+ await wait(()=>$('cfg-repo').value);
+ assert($('cfg-tag-rule').disabled, 'catalog tag rule must remain locked');
+ assert(!document.querySelector('[data-ou-drawer-open="plugin"]'), 'generic plugin self-update must stay hidden');
+ document.querySelector('[data-ou-drawer-open="config"]').click();
+ await wait(()=>$('drawer-config').getAttribute('aria-hidden')==='false');
+ const oldProxy=$('cfg-proxy').value;
+ $('cfg-proxy').value='https://unsaved.example.org/';
+ $('cfg-proxy').dispatchEvent(new Event('input',{bubbles:true}));
+ document.querySelector('[data-ou-drawer-close="config"]').click();
+ await wait(()=>$('ou-dialog').getAttribute('aria-hidden')==='false');
+ $('ou-dialog-cancel').click();
+ await tick();
+ assert($('drawer-config').getAttribute('aria-hidden')==='false','cancel must keep editor open');
+ document.querySelector('[data-ou-drawer-close="config"]').click();
+ await wait(()=>$('ou-dialog').getAttribute('aria-hidden')==='false');
+ $('ou-dialog-confirm').click();
+ await wait(()=>$('drawer-config').getAttribute('aria-hidden')==='true');
+ assert($('cfg-proxy').value===oldProxy,'discard must restore the saved configuration');
  if(!current) {
    assert($('ota-keep').disabled&&!$('ota-keep').checked,'unknown identity must not keep');
    await apply();

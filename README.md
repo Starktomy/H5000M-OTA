@@ -57,7 +57,7 @@ Hiveton H5000M / MT5700M 的统一固件目录、定制 OTA 客户端与稳定�
 
 ## 维护和验证
 
-客户端源码在 `package/luci-app-online-upgrade`，基于 LianXia233/gooyjq 的 2.6.10 版，固定来源见 [NOTICE](NOTICE)。两个 CI 从该子目录导入并交叉编译 aarch64 静态 musl 后端，不下载上游预编译插件。
+客户端源码在 `package/luci-app-online-upgrade`，已同步 LianXia233/gooyjq 的 2.6.17 版，固定来源见 [NOTICE](NOTICE)。两个 CI 从该子目录导入并交叉编译 aarch64 静态 musl 后端，不下载上游预编译插件。保留 H5000M 的统一目录、完整时间戳和配置保留策略；同步新版抽屉界面、日志上限与版本识别修复。
 
 ```sh
 python3 -m unittest discover -s tests -p 'test_catalog.py' -v

@@ -106,7 +106,7 @@
 			});
 		});
 		// 目标由目录管理；保留下载线路和性能调优设置。
-		['cfg-url', 'btn-parse-url', 'btn-fetch-assets', 'cfg-asset', 'btn-apply-asset', 'cfg-repo', 'cfg-tag', 'cfg-pattern', 'cfg-repo-url', 'cfg-expected-sha256'].forEach(function (id) { $(id).disabled = true; });
+		['cfg-url', 'btn-parse-url', 'btn-fetch-assets', 'cfg-asset', 'btn-apply-asset', 'cfg-repo', 'cfg-tag', 'cfg-tag-rule', 'cfg-pattern', 'cfg-repo-url', 'cfg-expected-sha256'].forEach(function (id) { if ($(id)) $(id).disabled = true; });
 		return load();
 	};
 })(typeof window === 'object' ? window : globalThis);

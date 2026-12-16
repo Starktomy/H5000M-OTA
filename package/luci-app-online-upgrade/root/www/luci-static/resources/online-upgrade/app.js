@@ -170,7 +170,7 @@
 			confirm.className = 'btn ou-btn ' + (tone === 'danger' ? 'ou-btn-danger' :
 				tone === 'warning' ? 'ou-btn-warning' : 'ou-btn-primary');
 
-			document.body.classList.add('ou-modal-open');
+			syncBodyLock();
 			// 先强制提交初始 transform，再同步添加 is-open；
 			// 不依赖 requestAnimationFrame（部分 WebView/无头环境不会触发）。
 			void root.offsetWidth;
@@ -191,7 +191,7 @@
 		dialogOnClose = null;
 		root.classList.remove('is-open');
 		root.setAttribute('aria-hidden', 'true');
-		document.body.classList.remove('ou-modal-open');
+		syncBodyLock();
 		if (dialogPrevFocus && dialogPrevFocus.focus) {
 			try { dialogPrevFocus.focus(); } catch (e) { /* ignore */ }
 		}
@@ -237,6 +237,168 @@
 			var visible = [];
 			for (var i = 0; i < buttons.length; i++) {
 				if (buttons[i].offsetParent !== null) visible.push(buttons[i]);
+			}
+			if (!visible.length) return;
+			var first = visible[0];
+			var last = visible[visible.length - 1];
+			if (e.shiftKey && document.activeElement === first) {
+				e.preventDefault();
+				last.focus();
+			} else if (!e.shiftKey && document.activeElement === last) {
+				e.preventDefault();
+				first.focus();
+			}
+		});
+	}
+
+	/* ---------------- 模块抽屉 / 底部面板 ---------------- */
+
+	// 四个功能模块统一走同一套控制器：桌面端右侧抽屉，移动端底部面板。
+	// 遮罩层与 ESC 均不关闭面板，只能点「关闭」按钮，避免误触丢失配置。
+	var activeDrawer = null;
+	var drawerLastFocus = null;
+	var configBaseline = null;
+
+	function syncBodyLock() {
+		var need = !!dialogResolve || !!activeDrawer;
+		document.body.classList.toggle('ou-modal-open', need);
+	}
+
+	function drawerRoot(name) {
+		return $('drawer-' + name);
+	}
+
+	function configFormValues() {
+		var card = $('card-config');
+		if (!card) return null;
+		var out = {};
+		card.querySelectorAll('input, select, textarea').forEach(function (el) {
+			if (!el.id || el.type === 'file' || el.disabled) return;
+			out[el.id] = el.value;
+		});
+		return out;
+	}
+
+	function configDirty() {
+		if (!configBaseline) return false;
+		var now = configFormValues();
+		if (!now) return false;
+		for (var k in configBaseline) {
+			if (Object.prototype.hasOwnProperty.call(configBaseline, k) &&
+				String(now[k]) !== String(configBaseline[k])) return true;
+		}
+		return false;
+	}
+
+	function setConfigBaseline() {
+		configBaseline = configFormValues();
+		updateDrawerDirty('config');
+	}
+
+	function isDrawerDirty(name) {
+		return name === 'config' && configDirty();
+	}
+
+	function updateDrawerDirty(name) {
+		var pill = $(name + '-dirty');
+		if (!pill) return;
+		pill.hidden = !isDrawerDirty(name);
+	}
+
+	function openDrawer(name) {
+		var root = drawerRoot(name);
+		if (!root || activeDrawer) return;
+		drawerLastFocus = document.activeElement;
+		activeDrawer = name;
+		root.classList.add('is-open');
+		root.setAttribute('aria-hidden', 'false');
+		syncBodyLock();
+		if (name === 'config') updateDrawerDirty('config');
+		if (name === 'states') loadStates();
+		if (name === 'backup') refreshBackups();
+		if (name === 'plugin') loadPluginInfo();
+		setTimeout(function () {
+			var btn = root.querySelector('[data-ou-drawer-close]');
+			if (btn && activeDrawer === name) btn.focus();
+		}, 60);
+	}
+
+	function closeDrawerNow(name) {
+		var root = drawerRoot(name);
+		if (!root) return;
+		root.classList.remove('is-open');
+		root.setAttribute('aria-hidden', 'true');
+		if (activeDrawer === name) activeDrawer = null;
+		syncBodyLock();
+		if (drawerLastFocus && drawerLastFocus.focus) {
+			try { drawerLastFocus.focus(); } catch (e) { /* ignore */ }
+		}
+		drawerLastFocus = null;
+	}
+
+	function requestCloseDrawer(name) {
+		if (activeDrawer !== name) return;
+		if (!isDrawerDirty(name)) {
+			closeDrawerNow(name);
+			return;
+		}
+		ouConfirm({
+			tone: 'warning',
+			eyebrow: '未保存的修改',
+			title: '放弃本次修改？',
+			message: '「仓库与更新源配置」还有未保存的修改。\n关闭面板会丢弃这些修改，且无法撤销。',
+			confirmText: '放弃并关闭',
+			cancelText: '继续编辑'
+		}).then(function (ok) {
+			if (ok) {
+				Object.keys(configBaseline || {}).forEach(function (id) {
+					if ($(id)) $(id).value = configBaseline[id];
+				});
+				updateSummary();
+				updateDrawerDirty('config');
+				closeDrawerNow(name);
+				return;
+			}
+			var root = drawerRoot(name);
+			var btn = root && root.querySelector('[data-ou-drawer-close]');
+			if (btn) btn.focus();
+		});
+	}
+
+	function bindDrawers() {
+		document.querySelectorAll('[data-ou-drawer-open]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				openDrawer(btn.getAttribute('data-ou-drawer-open'));
+			});
+		});
+		document.querySelectorAll('[data-ou-drawer-close]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				requestCloseDrawer(btn.getAttribute('data-ou-drawer-close'));
+			});
+		});
+		// 配置表单变化时点亮「未保存」标记；程序化填入的字段在对应操作里手动刷新。
+		var configCard = $('card-config');
+		if (configCard) {
+			configCard.addEventListener('input', function () { updateDrawerDirty('config'); });
+			configCard.addEventListener('change', function () { updateDrawerDirty('config'); });
+		}
+		// 抽屉内焦点循环；ESC 不关闭（与遮罩一致，只认明确的关闭按钮）。
+		document.addEventListener('keydown', function (e) {
+			if (!activeDrawer || dialogResolve) return;
+			if (e.key === 'Escape') {
+				e.preventDefault();
+				return;
+			}
+			if (e.key !== 'Tab') return;
+			var root = drawerRoot(activeDrawer);
+			if (!root) return;
+			var nodes = root.querySelectorAll('.ou-drawer-panel button:not([disabled]), ' +
+				'.ou-drawer-panel input:not([disabled]), .ou-drawer-panel select:not([disabled]), ' +
+				'.ou-drawer-panel textarea:not([disabled]), .ou-drawer-panel summary, ' +
+				'.ou-drawer-panel a[href]');
+			var visible = [];
+			for (var i = 0; i < nodes.length; i++) {
+				if (nodes[i].offsetParent !== null) visible.push(nodes[i]);
 			}
 			if (!visible.length) return;
 			var first = visible[0];
@@ -1393,6 +1555,7 @@
 	function fillConfig(settings) {
 		$('cfg-repo').value = settings.repo || '';
 		$('cfg-tag').value = settings.tag || '';
+		if ($('cfg-tag-rule')) $('cfg-tag-rule').value = settings.tag_rule || '';
 		$('cfg-pattern').value = settings.firmware_pattern || '';
 		$('cfg-minsize').value = (settings.min_size_mb == null || settings.min_size_mb === '')
 			? '15' : settings.min_size_mb;
@@ -1464,6 +1627,7 @@
 		$('cfg-tag').value = tag || 'latest';
 		hint('config-hint', ' 已识别:仓库 ' + repo + ',标签 ' + (tag || 'latest') + '(可点「获取固件列表」选择固件文件)', 'ok');
 		updateSummary();
+		updateDrawerDirty('config');
 	}
 
 	function getAssetSizeMB(a) {
@@ -1592,18 +1756,21 @@
 		$('cfg-pattern').value = '^' + generalizeAssetName(name) + '$';
 		hint('config-hint', ' 已生成版本无关匹配规则(编译日期自动通配;新版固件无需重新生成)', 'ok');
 		updateSummary();
+		updateDrawerDirty('config');
 	}
 
 	function updateSummary() {
 		var repo = $('cfg-repo').value.trim();
 		var tag = $('cfg-tag').value.trim() || 'latest';
+		var rule = $('cfg-tag-rule') ? $('cfg-tag-rule').value.trim() : '';
 		var pattern = $('cfg-pattern').value.trim();
 		var el = $('config-summary');
 		if (!el) return;
 		if (!repo) { el.textContent = '尚未配置固件源'; return; }
-		var tagText = tag === 'latest' ? '自动追踪最新 Release'
-			: tag.indexOf('latest@') === 0 ? '追踪最新 Release (仅取标签匹配 ' + tag.slice(7) + ' 的)'
-			: '固定标签 ' + tag;
+		var effective = tag === 'latest' && rule ? ('latest@' + rule) : tag;
+		var tagText = effective === 'latest' ? '自动追踪最新 Release'
+			: effective.indexOf('latest@') === 0 ? '追踪最新 Release (标签匹配 ' + effective.slice(7) + ')'
+			: '固定标签 ' + effective;
 		el.textContent = '当前: ' + repo + '  ·  ' + tagText +
 			(pattern ? '  ·  固件匹配 ' + pattern : '  ·  未设匹配规则');
 	}
@@ -1613,6 +1780,7 @@
 		var cfg = {
 			repo: $('cfg-repo').value.trim(),
 			tag: $('cfg-tag').value.trim(),
+			tag_rule: $('cfg-tag-rule') ? $('cfg-tag-rule').value.trim() : '',
 			pattern: $('cfg-pattern').value.trim(),
 			proxy: $('cfg-proxy').value.trim(),
 			github_token: $('cfg-token').value,
@@ -1641,6 +1809,7 @@
 			if (r && r.ok) {
 				hint('config-hint', ' 配置已保存', 'ok');
 				updateSummary();
+				setConfigBaseline();
 			} else {
 				hint('config-hint', ' ' + (r && r.error ? r.error : '保存失败'), 'err');
 			}
@@ -1667,6 +1836,42 @@
 	/* ---------------- 日志 ---------------- */
 
 	var LOG_VIEW_MAX = 1200;
+	var LOG_LIMIT_BYTES = 512 * 1024;
+	var logMeta = { size: 0, file_size: 0, limit: LOG_LIMIT_BYTES, truncated: false };
+	var logCategory = 'all';
+	var logErrorsOnly = false;
+
+	// 任务类型：优先按后端 [tag] 归类，旧日志没有标签时按正文关键字兜底。
+	var LOG_CATS = [
+		{ key: 'download', label: '下载', tags: ['download', 'dl'] },
+		{ key: 'check', label: '检测', tags: ['check', 'verify', 'compat', 'ghapi', 'releases', 'artifacts', 'actions', 'network', 'probe'] },
+		{ key: 'upgrade', label: '升级', tags: ['upgrade', 'flash', 'sysupgrade'] },
+		{ key: 'backup', label: '备份', tags: ['backup', 'restore', 'snapshot'] },
+		{ key: 'plugin', label: '插件', tags: ['plugin', 'selfupdate'] },
+		{ key: 'system', label: '系统', tags: ['lock', 'task', 'cmd', 'cfg', 'config', 'status', 'system'] }
+	];
+	var LOG_CAT_INDEX = {};
+	LOG_CATS.forEach(function (c) {
+		c.tags.forEach(function (t) { LOG_CAT_INDEX[t] = c.key; });
+	});
+
+	function logCatLabel(key) {
+		for (var i = 0; i < LOG_CATS.length; i++)
+			if (LOG_CATS[i].key === key) return LOG_CATS[i].label;
+		return '系统';
+	}
+
+	function logCatOf(tag, body) {
+		var key = LOG_CAT_INDEX[String(tag || '').toLowerCase()];
+		if (key) return key;
+		var b = String(body || '');
+		if (/备份|恢复|快照|snapshot/i.test(b)) return 'backup';
+		if (/下载|分段|分块|Range|断点|限速|stall/i.test(b)) return 'download';
+		if (/插件|自我更新/.test(b)) return 'plugin';
+		if (/刷写|升级|重启|固件包/.test(b)) return 'upgrade';
+		if (/检测|校验|比对|兼容|Release|Actions|Artifact|SHA256|仓库|网络/i.test(b)) return 'check';
+		return 'system';
+	}
 
 	// 日志级别：只根据文本判定，不依赖后端格式，旧日志也能正确着色。
 	function logLevelOf(text) {
@@ -1676,37 +1881,48 @@
 		return 'info';
 	}
 
+	function updateLogBadge() {
+		var badge = $('log-limit-badge');
+		if (!badge) return;
+		var limit = logMeta.limit || LOG_LIMIT_BYTES;
+		var used = Number(logMeta.file_size) || 0;
+		badge.textContent = fmtSize(Math.min(used, limit)) + ' / ' + fmtSize(limit) +
+			(logMeta.truncated ? ' · 已裁剪' : '');
+		badge.title = '日志文件 ' + fmtSize(used) + '，内存上限 ' + fmtSize(limit) +
+			'；超过上限时自动裁剪并保留最近 ' + fmtSize(Math.round(limit / 2)) + '。';
+	}
+
 	// 结构化渲染运行日志：
-	//   - [tag] 前缀变成色块，正文单独成列，长行可读换行
-	//   - 纯 JSON 行（states 等）默认折叠，只显示 model/state/ok/时间摘要
-	//   - 连续重复行合并为 ×N，避免反复检测刷屏
-	//   - 超过 1200 行只渲染最近部分，顶部给出统计
+	//   - 类型徽标（下载 / 检测 / 升级 / 备份 / 插件 / 系统）+ 原始 tag + 正文分列
+	//   - 错误 / 警告 / 成功用级别色与左侧色条区分
+	//   - 纯 JSON 行默认折叠；连续重复行合并为 ×N
+	//   - 顶部工具栏按类型筛选，并给出各类型与错误计数
 	function renderLog(text) {
 		var lv = $('log-view');
 		if (!lv) return;
-		var all = String(text == null ? '' : text).split('\n');
+		var raw = String(text == null ? '' : text);
+		var all = raw.split('\n');
 		var total = all.length;
 		var truncated = false;
 		if (total > LOG_VIEW_MAX) {
 			all = all.slice(total - LOG_VIEW_MAX);
 			truncated = true;
 		}
+		logMeta.size = raw.length;
+		logMeta.truncated = truncated ||
+			(logMeta.file_size > (logMeta.limit || LOG_LIMIT_BYTES));
+		updateLogBadge();
 
-		var rows = [];
-		var errors = 0, warns = 0, jsonFolded = 0, prev = null, same = 0;
-
-		function markRepeat() {
-			if (same > 1 && rows.length)
-				rows[rows.length - 1] += '<span class="ou-log-repeat">×' + same + '</span>';
-		}
+		var entries = [];
+		var counts = { download: 0, check: 0, upgrade: 0, backup: 0, plugin: 0, system: 0 };
+		var errors = 0, warns = 0, okCount = 0, jsonFolded = 0;
+		var prevLine = null, prevEntry = null;
 
 		for (var i = 0; i < all.length; i++) {
 			var line = all[i];
 			if (!line.trim()) continue;
-			if (line === prev) { same++; continue; }
-			markRepeat();
-			prev = line;
-			same = 1;
+			if (line === prevLine && prevEntry) { prevEntry.repeat++; continue; }
+			prevLine = line;
 
 			var t = line.trim();
 			// 只有真能解析成对象/数组的长行才当 JSON 折叠；
@@ -1719,49 +1935,127 @@
 				} catch (e2) { folded = null; }
 			}
 			if (folded) {
-				var o = folded;
 				var summary = '';
-				if (!Array.isArray(o)) {
+				if (!Array.isArray(folded)) {
 					var bits = [];
-					if (o.model) bits.push('model=' + o.model);
-					if (o.state) bits.push('state=' + o.state);
-					if (o.ok !== undefined) bits.push('ok=' + o.ok);
-					if (o.generated_at_local) bits.push(o.generated_at_local);
+					if (folded.model) bits.push('model=' + folded.model);
+					if (folded.state) bits.push('state=' + folded.state);
+					if (folded.ok !== undefined) bits.push('ok=' + folded.ok);
+					if (folded.generated_at_local) bits.push(folded.generated_at_local);
 					summary = bits.join(' · ');
 				}
 				jsonFolded++;
-				rows.push('<details class="ou-log-json"><summary><span class="ou-log-tag json">JSON</span>' +
-					esc(summary || '结构化输出') + ' · ' + esc(fmtSize(t.length)) + '（点开查看）</summary>' +
-					'<pre class="ou-log-json-body">' + esc(t) + '</pre></details>');
+				counts.check++;
+				entries.push({ kind: 'json', cat: 'check', summary: summary || '结构化输出',
+					size: t.length, body: t });
+				prevEntry = null;
 				continue;
 			}
 
 			var m = /^\[([A-Za-z0-9_.\-]+)\]\s?(.*)$/.exec(line);
 			var tag = m ? m[1] : '';
 			var body = m ? m[2] : line;
+			var cat = logCatOf(tag, body);
 			var lvl = logLevelOf(body);
+			counts[cat] = (counts[cat] || 0) + 1;
 			if (lvl === 'error') errors++;
 			else if (lvl === 'warn') warns++;
-			rows.push('<div class="ou-log-line" data-level="' + lvl + '">' +
-				'<span class="ou-log-tag' + (tag ? '' : ' plain') + '">' + esc(tag || '·') + '</span>' +
-				'<span class="ou-log-text">' + esc(body) + '</span></div>');
+			else if (lvl === 'ok') okCount++;
+			var entry = { kind: 'line', cat: cat, tag: tag, body: body, lvl: lvl, repeat: 1 };
+			entries.push(entry);
+			prevEntry = entry;
 		}
-		markRepeat();
 
-		var head = '<div class="ou-log-summary"><strong>共 ' + total + ' 行</strong>' +
+		function catBadge(cat) {
+			return '<span class="ou-log-cat" data-cat="' + cat + '">' + logCatLabel(cat) + '</span>';
+		}
+
+		var rows = entries.map(function (e) {
+			if (e.kind === 'json') {
+				return '<details class="ou-log-json" data-cat="' + e.cat + '" data-level="info">' +
+					'<summary>' + catBadge(e.cat) +
+					'<span class="ou-log-tag json">JSON</span>' +
+					'<span class="ou-log-json-title">' + esc(e.summary) + ' · ' +
+					esc(fmtSize(e.size)) + '</span></summary>' +
+					'<pre class="ou-log-json-body">' + esc(e.body) + '</pre></details>';
+			}
+			return '<div class="ou-log-line" data-cat="' + e.cat + '" data-level="' + e.lvl + '">' +
+				catBadge(e.cat) +
+				'<span class="ou-log-lvl" data-level="' + e.lvl + '" aria-hidden="true"></span>' +
+				'<span class="ou-log-tag' + (e.tag ? '' : ' plain') + '">' +
+				esc(e.tag || '·') + '</span>' +
+				'<span class="ou-log-text">' + esc(e.body) +
+				(e.repeat > 1 ? '<span class="ou-log-repeat">×' + e.repeat + '</span>' : '') +
+				'</span></div>';
+		});
+
+		var limit = logMeta.limit || LOG_LIMIT_BYTES;
+		var fileSize = logMeta.file_size || raw.length;
+		var chips = '<button type="button" class="ou-log-chip' +
+			(logCategory === 'all' ? ' active' : '') + '" data-log-cat="all">全部 <b>' +
+			entries.length + '</b></button>' +
+			LOG_CATS.map(function (c) {
+				return '<button type="button" class="ou-log-chip' +
+					(logCategory === c.key ? ' active' : '') + '" data-log-cat="' + c.key + '">' +
+					c.label + ' <b>' + (counts[c.key] || 0) + '</b></button>';
+			}).join('') +
+			'<button type="button" class="ou-log-chip ou-log-chip-err' +
+			(logErrorsOnly ? ' active' : '') + '" data-log-errors="1">仅错误 <b>' +
+			errors + '</b></button>';
+
+		var head = '<div class="ou-log-toolbar">' +
+			'<div class="ou-log-summary"><strong>共 ' + total + ' 行</strong>' +
 			(truncated ? ' · 仅渲染最近 ' + LOG_VIEW_MAX + ' 行' : '') +
+			' · 文件 ' + fmtSize(fileSize) + ' / ' + fmtSize(limit) +
 			(errors ? ' · <span class="ou-log-err">错误 ' + errors + '</span>' : '') +
 			(warns ? ' · <span class="ou-log-warn">警告 ' + warns + '</span>' : '') +
-			(jsonFolded ? ' · 折叠 JSON ' + jsonFolded + ' 段' : '') + '</div>';
+			(okCount ? ' · <span class="ou-log-ok">成功 ' + okCount + '</span>' : '') +
+			(jsonFolded ? ' · 折叠 JSON ' + jsonFolded + ' 段' : '') + '</div>' +
+			'<div class="ou-log-filters">' + chips + '</div></div>';
 
-		lv.innerHTML = head +
-			(rows.length ? rows.join('') : '<div class="ou-log-empty">暂无日志</div>');
+		lv.innerHTML = head + '<div class="ou-log-lines">' +
+			(rows.length ? rows.join('') : '<div class="ou-log-empty">暂无日志</div>') + '</div>';
 		lv.scrollTop = lv.scrollHeight;
+		applyLogFilter();
+	}
+
+	function applyLogFilter() {
+		var lv = $('log-view');
+		if (!lv) return;
+		var rows = lv.querySelectorAll('.ou-log-line, .ou-log-json');
+		for (var i = 0; i < rows.length; i++) {
+			var cat = rows[i].getAttribute('data-cat');
+			var lvl = rows[i].getAttribute('data-level');
+			rows[i].hidden = !((logCategory === 'all' || cat === logCategory) &&
+				(!logErrorsOnly || lvl === 'error'));
+		}
+		lv.querySelectorAll('[data-log-cat]').forEach(function (b) {
+			b.classList.toggle('active', b.getAttribute('data-log-cat') === logCategory);
+		});
+		var errBtn = lv.querySelector('[data-log-errors]');
+		if (errBtn) errBtn.classList.toggle('active', logErrorsOnly);
+	}
+
+	function bindLogFilters() {
+		var lv = $('log-view');
+		if (!lv) return;
+		lv.addEventListener('click', function (e) {
+			var el = e.target;
+			while (el && el !== lv && !el.hasAttribute('data-log-cat') &&
+				!el.hasAttribute('data-log-errors')) el = el.parentElement;
+			if (!el || el === lv) return;
+			if (el.hasAttribute('data-log-errors')) logErrorsOnly = !logErrorsOnly;
+			else logCategory = el.getAttribute('data-log-cat');
+			applyLogFilter();
+		});
 	}
 
 	function refreshLog() {
 		setBusy('btn-refresh-log', true);
 		ubus('get_log').then(function (r) {
+			logMeta.file_size = Number(r && r.file_size) || 0;
+			logMeta.limit = Number(r && r.limit) || LOG_LIMIT_BYTES;
+			logMeta.size = Number(r && r.size) || 0;
 			renderLog((r && r.log) ? r.log : '');
 		}).catch(function (e) {
 			renderLog('日志读取失败: ' + e.message);
@@ -1782,6 +2076,10 @@
 			setBusy('btn-clear-log', true, '清空中...');
 			ubus('clear_log').then(function (r) {
 				if (r && r.ok) {
+					logCategory = 'all';
+					logErrorsOnly = false;
+					logMeta.file_size = 0;
+					logMeta.size = 0;
 					renderLog('');
 				}
 			}).catch(function (e) {
@@ -2484,7 +2782,6 @@
 					if (tries >= 4) {
 						statesRefreshing = false;
 						setBusy('btn-states-refresh', false, '刷新状态');
-						applyMobileSections();
 						return;
 					}
 					setTimeout(tick, 2000);
@@ -2563,75 +2860,16 @@
 
 	/* ---------------- 手机端信息密度 ---------------- */
 
-	// 手机端默认收起下载任务、备份、仓库配置与运行日志，只保留标题和展开入口。
-	// 桌面端完全不受影响；按钮由 JS 动态插入，模板里不增加额外结构。
-	var MOBILE_MQ = window.matchMedia('(max-width: 760px)');
-	var MOBILE_SECTIONS = [
-		['card-states', '远程状态与诊断'],
-		['card-backup', '备份与恢复'],
-		['card-config', '仓库配置'],
-		['card-log', '运行日志']
-	];
-
-	function applyMobileSections() {
-		MOBILE_SECTIONS.forEach(function (item) {
-			var card = $(item[0]);
-			if (!card) return;
-			var head = card.querySelector('.ou-card-head');
-			var btn = card.querySelector('.ou-mobile-toggle');
-			if (!btn && head) {
-				btn = document.createElement('button');
-				btn.type = 'button';
-				btn.className = 'ou-mobile-toggle';
-				card.insertBefore(btn, head.nextSibling);
-				btn.addEventListener('click', function () {
-					var collapsed = card.classList.toggle('ou-mobile-collapsed');
-					card.setAttribute('data-mobile-expanded', collapsed ? '0' : '1');
-					btn.textContent = (collapsed ? '展开' : '收起') + item[1];
-				});
-			}
-			if (!btn) return;
-			if (!MOBILE_MQ.matches) {
-				card.classList.remove('ou-mobile-collapsed');
-				btn.style.display = 'none';
-				return;
-			}
-			btn.style.display = '';
-			var expanded = card.getAttribute('data-mobile-expanded') === '1';
-			card.classList.toggle('ou-mobile-collapsed', !expanded);
-			btn.textContent = (expanded ? '收起' : '展开') + item[1];
-		});
-	}
-
-	if (MOBILE_MQ.addEventListener) {
-		MOBILE_MQ.addEventListener('change', applyMobileSections);
-	} else if (MOBILE_MQ.addListener) {
-		MOBILE_MQ.addListener(applyMobileSections);
-	}
-
-	// 插件更新卡在 PC 与手机都默认折叠；展开后显示操作按钮、版本元信息与更新规范。
-	function setupPluginCollapse() {
-		var card = $('card-plugin');
-		var btn = $('plugin-toggle');
-		if (!card || !btn) return;
-		var label = btn.querySelector('span');
-		var apply = function (collapsed) {
-			card.classList.toggle('ou-card-collapsed', collapsed);
-			btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-			if (label) label.textContent = collapsed ? '展开插件更新' : '收起插件更新';
-		};
-		apply(true);
-		btn.addEventListener('click', function () {
-			apply(!card.classList.contains('ou-card-collapsed'));
-		});
-	}
-
 	/* ---------------- 初始化 ---------------- */
 
 	function boot() {
 		window.H5000MOTA.init(ubus, function () {
 			lastCheck = null;
-			return ubus('get_config').then(function (r) { fillConfig(r.settings || {}); runCheck(); });
+			return ubus('get_config').then(function (r) {
+				fillConfig(r.settings || {});
+				setConfigBaseline();
+				runCheck();
+			});
 		});
 		$('btn-check').addEventListener('click', runCheck);
 
@@ -2677,26 +2915,27 @@
 		$('btn-netcheck') && $('btn-netcheck').addEventListener('click', runNetcheck);
 		$('btn-clear-states') && $('btn-clear-states').addEventListener('click', clearStatesCache);
 		bindDialog();
-		applyMobileSections();
-		setupPluginCollapse();
+		bindLogFilters();
+		bindDrawers();
 
 		document.querySelectorAll('.ou-quick-pill').forEach(function (pill) {
 			pill.addEventListener('click', function () {
 				var p = this.getAttribute('data-proxy');
 				$('cfg-proxy').value = p;
 				hint('config-hint', p ? ('已填入代理节点: ' + p) : '已切换为 GitHub 直连模式', 'ok');
+				updateDrawerDirty('config');
 			});
 		});
 
 		refreshLog();
-		// 只读取缓存，不发起 GitHub 请求；避免与其它初始化请求叠加触发限流
-		loadStates();
-
+		// 模块数据在打开面板时加载；定制版不启用通用插件自升级。
 		ubus('get_sysinfo').then(renderSysinfo).catch(function () { setText('cur-ver', '读取失败'); });
-		ubus('get_config').then(function (r) { fillConfig(r.settings || {}); }).catch(function (e) {
+		ubus('get_config').then(function (r) {
+			fillConfig(r.settings || {});
+			setConfigBaseline();
+		}).catch(function (e) {
 			hint('config-hint', ' 读取配置失败: ' + e.message, 'err');
 		});
-		refreshBackups();
 		refreshTasks();
 
 		// 若已有任务在运行（例如升级途中刷新了页面），恢复对应的界面状态

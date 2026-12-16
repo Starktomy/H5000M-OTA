@@ -159,15 +159,18 @@ function read_plugin_status() {
 function read_log() {
 	let st = stat(LOG_FILE);
 	if (!st || st.size == 0)
-		return { log: '', size: 0 };
+		return { log: '', size: 0, file_size: 0, limit: 524288 };
 	let content = readfile(LOG_FILE);
 	if (!content)
-		return { log: '', size: 0 };
+		return { log: '', size: 0, file_size: st.size, limit: 524288 };
 	content = '' + content;
-	// 内存上限：读取缓冲区最大 2MB（2 * 1024 * 1024 = 2097152 字节）
-	if (length(content) > 2097152)
-		content = substr(content, length(content) - 2097152);
-	return { log: content, size: length(content) };
+	// 内存上限：读取缓冲区最大 512KB（512 * 1024 = 524288 字节）。
+	// 截断后丢弃首个不完整行：既避免半行日志，也避免切断多字节 UTF-8 字符。
+	if (length(content) > 524288) {
+		content = substr(content, length(content) - 524288);
+		content = replace(content, /^[^\n]*\n/, '');
+	}
+	return { log: content, size: length(content), file_size: st.size, limit: 524288 };
 }
 
 function list_backups() {
@@ -488,6 +491,7 @@ const methods = {
 		args: {
 			repo: '',
 			tag: '',
+			tag_rule: '',
 			pattern: '',
 			proxy: '',
 			github_token: '',
@@ -519,7 +523,7 @@ const methods = {
 				return { ok: false, error: '已有任务正在执行，请等待完成再修改设置' };
 			let ctx = cursor();
 			// 目标只能通过目录选择器变更；下载调优不能覆盖目标和校验值。
-			for (let opt in [['repo', 'repo'], ['tag', 'tag'], ['pattern', 'firmware_pattern'],
+			for (let opt in [['repo', 'repo'], ['tag', 'tag'], ['tag_rule', 'tag_rule'], ['pattern', 'firmware_pattern'],
 			                 ['repo_url', 'repo_url'], ['expected_sha256', 'expected_sha256']]) {
 				if (type(a[opt[0]]) == 'string' && a[opt[0]] != (ctx.get('online-upgrade', 'settings', opt[1]) ?? ''))
 					return { ok: false, error: '请使用上方 H5000M 目录选择固件版本' };
@@ -590,6 +594,14 @@ const methods = {
 				if (length(a.tag) > 160 || bad_field(a.tag))
 					return { ok: false, error: '标签格式不正确(不能含引号或空白)' };
 				ctx.set('online-upgrade', 'settings', 'tag', a.tag);
+				touched++;
+			}
+			// v2.7：独立 TAG 规则。空字符串表示清空规则（追踪全部 Release）。
+			// 允许正则元字符与中文（如 ^自用-），禁止引号与空白。
+			if (type(a.tag_rule) == 'string') {
+				if (length(a.tag_rule) > 200 || bad_field(a.tag_rule))
+					return { ok: false, error: 'TAG 规则不合法(不能含引号或空白)' };
+				ctx.set('online-upgrade', 'settings', 'tag_rule', a.tag_rule);
 				touched++;
 			}
 			// 空字符串表示显式清空匹配规则（此时后端只接受结构化比对判定为
