@@ -8,6 +8,63 @@
   "keep_config_policy": "same_driver_and_variant",
   "entries": [
     {
+      "id": "development:mt76:mt5700:H5000M-mt5700-immortalwrt-master-26.12.18-08.26.51",
+      "device": "hiveton,h5000m",
+      "driver": "mt76",
+      "variant": "mt5700",
+      "channel": "development",
+      "version": "26.12.18-08.26.51",
+      "published_at": "2026-12-18T01:13:49Z",
+      "repo": "Starktomy/OpenWRT-CI-H5000M",
+      "tag": "H5000M-mt5700-immortalwrt-master-26.12.18-08.26.51",
+      "asset": "H5000M-mt76-mt5700-20261218-082651-sysupgrade.bin",
+      "size": 73113866,
+      "sha256": "31f34799f0c959ceecbe666f13a4631e950bcc4e322eeba7edde53a030bc3a75",
+      "url": "https://github.com/Starktomy/OpenWRT-CI-H5000M/releases/download/H5000M-mt5700-immortalwrt-master-26.12.18-08.26.51/H5000M-mt76-mt5700-20261218-082651-sysupgrade.bin",
+      "release_url": "https://github.com/Starktomy/OpenWRT-CI-H5000M/releases/tag/H5000M-mt5700-immortalwrt-master-26.12.18-08.26.51",
+      "kernel": "6.18.67",
+      "fan": "LianXia233/luci-app-h5000m-fancontrol 3.2.0",
+      "ota_client_commit": "3ce7a35447a9c0dea65f52f2e11fc54f12aef778"
+    },
+    {
+      "id": "development:mt76:qmodem-next:H5000M-qmodem-next-immortalwrt-master-26.12.18-08.24.59",
+      "device": "hiveton,h5000m",
+      "driver": "mt76",
+      "variant": "qmodem-next",
+      "channel": "development",
+      "version": "26.12.18-08.24.59",
+      "published_at": "2026-12-18T01:02:29Z",
+      "repo": "Starktomy/OpenWRT-CI-H5000M",
+      "tag": "H5000M-qmodem-next-immortalwrt-master-26.12.18-08.24.59",
+      "asset": "H5000M-mt76-qmodem-next-20261218-082459-sysupgrade.bin",
+      "size": 72632586,
+      "sha256": "7943bc75933fe24551c9a6998127f1ac12e2295f9b8d83eb94077daa6ecea952",
+      "url": "https://github.com/Starktomy/OpenWRT-CI-H5000M/releases/download/H5000M-qmodem-next-immortalwrt-master-26.12.18-08.24.59/H5000M-mt76-qmodem-next-20261218-082459-sysupgrade.bin",
+      "release_url": "https://github.com/Starktomy/OpenWRT-CI-H5000M/releases/tag/H5000M-qmodem-next-immortalwrt-master-26.12.18-08.24.59",
+      "kernel": "6.18.67",
+      "fan": "LianXia233/luci-app-h5000m-fancontrol 3.2.0",
+      "ota_client_commit": "3ce7a35447a9c0dea65f52f2e11fc54f12aef778"
+    },
+    {
+      "id": "development:mt76:modem-pro:H5000M-modem-pro-immortalwrt-master-26.12.18-08.26.30",
+      "device": "hiveton,h5000m",
+      "driver": "mt76",
+      "variant": "modem-pro",
+      "channel": "development",
+      "version": "26.12.18-08.26.30",
+      "published_at": "2026-12-18T01:01:41Z",
+      "repo": "Starktomy/OpenWRT-CI-H5000M",
+      "tag": "H5000M-modem-pro-immortalwrt-master-26.12.18-08.26.30",
+      "asset": "H5000M-mt76-modem-pro-20261218-082630-sysupgrade.bin",
+      "size": 71833866,
+      "sha256": "e66ab68a9a8f682f36095f73c57672f2323051d313282080353752c34d15fe25",
+      "url": "https://github.com/Starktomy/OpenWRT-CI-H5000M/releases/download/H5000M-modem-pro-immortalwrt-master-26.12.18-08.26.30/H5000M-mt76-modem-pro-20261218-082630-sysupgrade.bin",
+      "release_url": "https://github.com/Starktomy/OpenWRT-CI-H5000M/releases/tag/H5000M-modem-pro-immortalwrt-master-26.12.18-08.26.30",
+      "kernel": "6.18.67",
+      "fan": "FAN789/luci-app-h5000m-fancontrol 2.1.3",
+      "ota_client_commit": "3ce7a35447a9c0dea65f52f2e11fc54f12aef778"
+    },
+    {
       "id": "development:mt_wifi7:qmodem-next:H5000M-qmodem-next-chasey-dev-25.12-dev-wifi7-26.12.17-09.47.21",
       "device": "hiveton,h5000m",
       "driver": "mt_wifi7",
@@ -179,5 +236,5 @@
       "ota_client_commit": "1eb56a3442d207ae41248e307a5de227b82039a5"
     }
   ],
-  "generated_at": "2026-12-17T02:30:51+00:00"
+  "generated_at": "2026-12-18T05:34:13+00:00"
 }
